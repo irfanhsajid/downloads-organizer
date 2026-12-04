@@ -35,7 +35,7 @@ Most "organize your files" schemes fail because they sort by **project**, and yo
 
 This sorts by **file type**, which is automatic, plus one time rule:
 
-> **Anything older than N days moves to `_Archive/<year>/`.**
+> **Anything older than N days moves to `_Old/<year>/`.**
 
 The insight behind it: in a typical Downloads folder, well over 90% of files haven't been touched in months. They aren't working files — they're cold storage. So they shouldn't be competing for your attention. Get them out of sight but keep them searchable, and the folder stays readable forever.
 
@@ -49,17 +49,26 @@ The insight behind it: in a typical Downloads folder, well over 90% of files hav
 ├── Documents/      pdf docx xlsx pptx csv txt md odt epub
 ├── Media/          mp4 mkv mov avi webm mp3 m4a wav flac ogg
 ├── Installers/     deb rpm appimage exe msi flatpakref dmg snap
-├── Archives/       zip gz tgz bz2 xz 7z rar tar
+├── Compressed/     zip gz tgz bz2 xz 7z rar tar
 ├── Code/           json sql sh py js ts html css yml env ttf woff
 ├── Other/          anything unrecognised
 ├── Projects/       folders that were already in Downloads
-└── _Archive/
+└── _Old/
     ├── 2026/<bucket>/
     ├── 2025/<bucket>/
     └── 2024/<bucket>/
 ```
 
-Files newer than the cutoff land in the plain buckets. Older ones land in `_Archive/<year>/<bucket>/`, where the year comes from each file's own modification time.
+Files newer than the cutoff land in the plain buckets. Older ones land in `_Old/<year>/<bucket>/`, where the year comes from each file's own modification time.
+
+Two axes are at work, and it's worth keeping them straight:
+
+| | sorted by | example |
+|---|---|---|
+| `Compressed/`, `Images/`, … | file **type** | `backup.zip` → `Compressed/` |
+| `_Old/<year>/` | file **age** | a 2025 zip → `_Old/2025/Compressed/` |
+
+Every file gets a type bucket. Old files get that same bucket, nested one level under the year they came from. The leading underscore sorts `_Old/` away from the folders you actually use.
 
 ---
 
@@ -111,10 +120,10 @@ Sample output:
 
 ```
 === DRY RUN — would move ===
-     1  _Archive/2012/Code/
-    12  _Archive/2024/Images/
-    51  _Archive/2025/Images/
-   102  _Archive/2026/Images/
+     1  _Old/2012/Code/
+    12  _Old/2024/Images/
+    51  _Old/2025/Images/
+   102  _Old/2026/Images/
     37  Images/
     17  Documents/
     18  Media/
@@ -156,7 +165,7 @@ Logs land in `~/.local/state/sort-downloads.log`. Remove the job with `crontab -
 | `Documents/` | `pdf` `docx` `doc` `xlsx` `xls` `pptx` `ppt` `csv` `txt` `md` `odt` `epub` |
 | `Media/` | `mp4` `mkv` `mov` `avi` `webm` `mp3` `m4a` `wav` `flac` `ogg` |
 | `Installers/` | `deb` `rpm` `appimage` `exe` `msi` `flatpakref` `dmg` `snap` |
-| `Archives/` | `zip` `gz` `tgz` `bz2` `xz` `7z` `rar` `tar` |
+| `Compressed/` | `zip` `gz` `tgz` `bz2` `xz` `7z` `rar` `tar` |
 | `Code/` | `json` `sql` `sh` `py` `js` `ts` `html` `css` `yml` `yaml` `env` `ttf` `otf` `woff` `woff2` |
 | `Other/` | everything else, including extensionless files |
 
@@ -207,7 +216,7 @@ find . -mindepth 1 -type d -empty -delete
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ARCHIVE_DAYS` | `180` | Files older than this go to `_Archive/<year>/` |
+| `ARCHIVE_DAYS` | `180` | Files older than this go to `_Old/<year>/` |
 | `DOWNLOADS_DIR` | `$HOME/Downloads` | Folder to organize |
 
 ---
