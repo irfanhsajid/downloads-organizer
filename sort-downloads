@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Sort ~/Downloads into type buckets, archiving anything older than ARCHIVE_DAYS.
+# Usage: sort-downloads            # dry run, shows what would happen
+#        sort-downloads --go       # actually move files
+set -uo pipefail
+
+DL="${DOWNLOADS_DIR:-$HOME/Downloads}"
+ARCHIVE_DAYS="${ARCHIVE_DAYS:-180}"
+GO=0
+[[ "${1:-}" == "--go" ]] && GO=1
+
+cd "$DL" || { echo "No such dir: $DL" >&2; exit 1; }
+
+bucket_for() {
+  case "${1,,}" in
+    png|jpg|jpeg|webp|svg|gif|bmp|tiff|heic|ico)  echo Images ;;
+    pdf|docx|doc|xlsx|xls|pptx|ppt|csv|txt|md|odt|epub) echo Documents ;;
+    mp4|mkv|mov|avi|webm|mp3|m4a|wav|flac|ogg)    echo Media ;;
+    deb|rpm|appimage|exe|msi|flatpakref|dmg|snap) echo Installers ;;
+    zip|gz|tgz|bz2|xz|7z|rar|tar)                 echo Archives ;;
+    json|sql|sh|py|js|ts|html|css|yml|yaml|env|ttf|otf|woff|woff2) echo Code ;;
+    *)                                            echo Other ;;
+  esac
+}
+
+moved=0; declare -A tally
+
+while IFS= read -r -d '' f; do
+  base="${f#./}"
+  [[ "$base" == .* ]] && continue                 # skip dotfiles
+  [[ "$base" == *.part || "$base" == *.crdownload ]] && continue  # in-progress
+
+  ext="${base##*.}"
+  [[ "$ext" == "$base" ]] && ext=""               # no extension
+  bucket="$(bucket_for "$ext")"
+
+  # old files go to _Archive/<year>/<bucket>
+  if [[ -n "$(find "$f" -maxdepth 0 -mtime +"$ARCHIVE_DAYS" 2>/dev/null)" ]]; then
+    year="$(date -r "$f" +%Y)"
+    dest="_Archive/$year/$bucket"
+  else
+    dest="$bucket"
+  fi
+
+  if (( GO )); then
+    mkdir -p "$dest"
+    mv -n -- "$f" "$dest/" && { ((moved++)); tally[$dest]=$(( ${tally[$dest]:-0} + 1 )); }
+  else
+    ((moved++)); tally[$dest]=$(( ${tally[$dest]:-0} + 1 ))
+  fi
+done < <(find . -maxdepth 1 -type f -print0)
+
+# existing project folders -> Projects/
+while IFS= read -r -d '' d; do
+  name="${d#./}"
+  case "$name" in
+    Images|Documents|Media|Installers|Archives|Code|Other|Projects|_Archive) continue ;;
+  esac
+  if (( GO )); then
+    mkdir -p Projects && mv -n -- "$d" Projects/ && tally[Projects]=$(( ${tally[Projects]:-0} + 1 ))
+  else
+    tally[Projects]=$(( ${tally[Projects]:-0} + 1 ))
+  fi
+done < <(find . -maxdepth 1 -mindepth 1 -type d -print0)
+
+echo "=== $( ((GO)) && echo MOVED || echo "DRY RUN — would move" ) ==="
+if (( ${#tally[@]} == 0 )); then echo "Nothing to move — already tidy."; exit 0; fi
+for k in $(printf '%s\n' "${!tally[@]}" | sort); do
+  printf '%6d  %s/\n' "${tally[$k]}" "$k"
+done
+(( GO )) || echo $'\nRun: sort-downloads --go'
